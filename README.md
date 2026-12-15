@@ -1,6 +1,6 @@
 # 1Root-S26 (CVE-2026-99491)
 
-Universal 1Root app for the **Samsung Galaxy S26 family** (S26 Ultra / S26+) based on **CVE-2026-99491**.
+Universal 1Root app for supported **Samsung Galaxy** devices (S26 family / A36) based on **CVE-2026-99491**.
 
 > [!IMPORTANT]
 > For authorized security testing / research on devices you own only.
@@ -10,9 +10,11 @@ Universal 1Root app for the **Samsung Galaxy S26 family** (S26 Ultra / S26+) bas
 | Device | Model | Build | Android | One UI | Status |
 |---|---|---|---:|---|---|
 | Galaxy S26 Ultra | SM-S948 | `S948USQS7BZL5` | 17 | One UI 9.0 | Tested |
+| Galaxy S26 Ultra | SM-S948 | `S948BXXS7BZL3` | 17 | One UI 9.0 | Not tested |
 | Galaxy S26 Ultra | SM-S948 | `S948USQU7ZZLC` | 17 | One UI 9.5 Beta 3 | Tested |
 | Galaxy S26 Ultra | SM-S948 | `S948BXXU7ZZLC` | 17 | One UI 9.5 Beta 3 | Tested |
 | Galaxy S26+ | SM-S947 | `S947BXXU7ZZLC` | 17 | One UI 9.5 Beta 3 | Not tested |
+| Galaxy A36 | SM-A366 | `A366EXXSDDZK4` | 15 | (TBD) | Not tested |
 
 > The app auto-matches the device by `uname -r`. If your build is not listed, do not use a mismatched profile.
 
