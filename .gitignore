@@ -1,0 +1,50 @@
+# build output
+build/
+
+# runtime artifacts (device data, may be large or sensitive)
+logs/
+dump/
+input/
+
+# pulled Android artifacts
+*.apk
+*.dex
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+*.img
+*.ko
+vmlinux
+
+# binaries / objects
+*.o
+*.a
+*.so
+core
+core.*
+
+# tooling caches
+__pycache__/
+*.pyc
+.venv/
+.gdb_history
+
+# reference extractor clone (docs/porting.md clones it on demand)
+_demo/
+
+# editor / OS
+.DS_Store
+*.swp
+*~
+
+# app generated artifacts
+app/prebuilt/
+app/assets/magicroot
+app/assets/uid0
+*.idsig
+
+# CI artifacts
+out/
+
+# local build scratch
+local.properties
+.gradle/

@@ -1,0 +1,1287 @@
+package com.oneroot.s26u99491
+
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.drawable.ColorDrawable
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.oneroot.s26u99491.ui.AppThemeStyle
+import com.oneroot.s26u99491.ui.ActionRow
+import com.oneroot.s26u99491.ui.Glyph
+import com.oneroot.s26u99491.ui.GlyphIcon
+import com.oneroot.s26u99491.ui.Group
+import com.oneroot.s26u99491.ui.GroupDivider
+import com.oneroot.s26u99491.ui.GroupHeader
+import com.oneroot.s26u99491.ui.InfoRow
+import com.oneroot.s26u99491.ui.MonoFamily
+import com.oneroot.s26u99491.ui.PageTitle
+import com.oneroot.s26u99491.ui.Palette
+import com.oneroot.s26u99491.ui.ThemeConfig
+import com.oneroot.s26u99491.ui.PrimaryButton
+import com.oneroot.s26u99491.ui.SecondaryButton
+import com.oneroot.s26u99491.ui.StatusDot
+import com.oneroot.s26u99491.ui.Text
+import com.oneroot.s26u99491.ui.textStyle
+import kotlinx.coroutines.delay
+import rikka.shizuku.Shizuku
+
+class MainActivity : ComponentActivity() {
+
+    private val permissionListener = Shizuku.OnRequestPermissionResultListener { request, result ->
+        ExploitController.onShizukuPermissionResult(request, result)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.isStatusBarContrastEnforced = false
+        window.isNavigationBarContrastEnforced = false
+        val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        Palette.applyTheme(dark)
+        window.setBackgroundDrawable(ColorDrawable(Palette.Bg.toArgb()))
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+
+        ExploitController.initialize(this)
+        Shizuku.addRequestPermissionResultListener(permissionListener)
+
+        setContent {
+            MagicRootApp()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        ExploitController.refreshShizuku()
+        ExploitController.refreshSuManagers()
+    }
+
+    override fun onDestroy() {
+        Shizuku.removeRequestPermissionResultListener(permissionListener)
+        super.onDestroy()
+    }
+}
+
+@Composable
+private fun MagicRootApp() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("theme", android.content.Context.MODE_PRIVATE) }
+    var themeStyle by rememberSaveable { mutableStateOf(prefs.getString("style", AppThemeStyle.ONEUI.id) ?: AppThemeStyle.ONEUI.id) }
+    var themeDark by rememberSaveable { mutableStateOf(prefs.getBoolean("dark", true)) }
+    var themeAmoled by rememberSaveable { mutableStateOf(prefs.getBoolean("amoled", false)) }
+    var themeMono by rememberSaveable { mutableStateOf(prefs.getBoolean("mono", false)) }
+    val themeConfig = ThemeConfig(AppThemeStyle.fromId(themeStyle), themeDark, themeAmoled, themeMono)
+    androidx.compose.runtime.LaunchedEffect(themeConfig) {
+        Palette.apply(themeConfig)
+        prefs.edit().putString("style", themeConfig.style.id).putBoolean("dark", themeConfig.dark)
+            .putBoolean("amoled", themeConfig.amoled).putBoolean("mono", themeConfig.monochrome).apply()
+    }
+    val logs by ExploitController.logs.collectAsState()
+    val busy by ExploitController.busy.collectAsState()
+    val outcome by ExploitController.outcome.collectAsState()
+    val shizukuStatus by ExploitController.shizukuStatus.collectAsState()
+    val managers by ExploitController.managers.collectAsState()
+    val profiles by ExploitController.profiles.collectAsState()
+    val selectedProfile by ExploitController.selectedProfile.collectAsState()
+    val deviceRelease by ExploitController.deviceRelease.collectAsState()
+    val selectedManager by ExploitController.selectedManager.collectAsState()
+    val disableModules by ExploitController.disableModules.collectAsState()
+    val autoSoftReboot by ExploitController.autoSoftReboot.collectAsState()
+    val onesuDlProgress by ExploitController.onesuDownloadProgress.collectAsState()
+    val onesuDlStatus by ExploitController.onesuDownloadStatus.collectAsState()
+
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var showClean by remember { mutableStateOf(false) }
+    var showManagers by remember { mutableStateOf(false) }
+    var showProfiles by remember { mutableStateOf(false) }
+    var warningManager by remember { mutableStateOf<SuManager?>(null) }
+
+    BackHandler(enabled = tab != 0) { tab = 0 }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Palette.Bg)
+    ) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.systemBars)
+        ) {
+            Crossfade(
+                targetState = tab,
+                modifier = Modifier.fillMaxSize(),
+                animationSpec = tween(180),
+                label = "page"
+            ) { page ->
+                when (page) {
+                    0 -> RootScreen(
+                        busy = busy,
+                        version = appVersion(context),
+                        themeConfig = themeConfig,
+                        onThemeStyle = { themeStyle = it.id },
+                        onThemeDark = { themeDark = it },
+                        onThemeAmoled = { themeAmoled = it },
+                        onThemeMono = { themeMono = it },
+                        onesuDlProgress = onesuDlProgress,
+                        onesuDlStatus = onesuDlStatus,
+                        onDownloadOneSu = { ExploitController.downloadOneSuManager() },
+                        shizukuStatus = shizukuStatus,
+                        managers = managers,
+                        selectedManager = selectedManager,
+                        profiles = profiles,
+                        selectedProfile = selectedProfile,
+                        deviceRelease = deviceRelease,
+                        disableModules = disableModules,
+                        autoSoftReboot = autoSoftReboot,
+                        onGrant = { ExploitController.requestShizuku() },
+                        onDeploy = { ExploitController.deploy() },
+                        onRun = { ExploitController.run() },
+                        onClean = { showClean = true },
+                        onOpenProfiles = { showProfiles = true },
+                        onPickManager = {
+                            ExploitController.refreshSuManagers()
+                            showManagers = true
+                        },
+                        onOpenManager = { ExploitController.openKernelSu(context) },
+                        onToggleModules = {
+                            ExploitController.setDisableModules(!disableModules)
+                        },
+                        onToggleAutoSoftReboot = {
+                            ExploitController.setAutoSoftReboot(!autoSoftReboot)
+                        }
+                    )
+                    1 -> ConsoleScreen(
+                        logs = logs,
+                        onCopy = { ExploitController.copyLog(context) },
+                        onExport = { ExploitController.exportLogNow() }
+                    )
+                    else -> InfoScreen(version = appVersion(context))
+                }
+            }
+        }
+
+        BottomNav(
+            selected = tab,
+            onSelect = { tab = it },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+        )
+    }
+
+    if (showClean) {
+        ConfirmCleanDialog(
+            onConfirm = {
+                showClean = false
+                ExploitController.clean()
+            },
+            onDismiss = { showClean = false }
+        )
+    }
+
+    if (showManagers) {
+        ManagerPickerDialog(
+            managers = managers,
+            selected = selectedManager,
+            onSelect = { pkg ->
+                warningManager = managers.firstOrNull { it.packageName == pkg }
+                showManagers = false
+            },
+            onDismiss = { showManagers = false }
+        )
+    }
+
+    if (showProfiles) {
+        ProfilePickerDialog(
+            profiles = profiles,
+            selected = selectedProfile,
+            deviceRelease = deviceRelease,
+            onSelect = {
+                ExploitController.selectProfile(it)
+                showProfiles = false
+            },
+            onDismiss = { showProfiles = false }
+        )
+    }
+
+    warningManager?.let { manager ->
+        ManagerWarningDialog(
+            manager = manager,
+            onContinue = {
+                ExploitController.selectSuManager(manager.packageName)
+                warningManager = null
+            },
+            onCancel = { warningManager = null }
+        )
+    }
+
+    outcome?.let { result ->
+        OutcomeDialog(
+            outcome = result,
+            autoSoftReboot = autoSoftReboot,
+            onDismiss = { ExploitController.dismissOutcome() },
+            onOpenKernelSu = { ExploitController.openKernelSu(context) },
+        )
+    }
+}
+
+@Composable
+private fun RootScreen(
+    busy: Boolean,
+    version: String,
+    themeConfig: ThemeConfig,
+    onThemeStyle: (AppThemeStyle) -> Unit,
+    onThemeDark: (Boolean) -> Unit,
+    onThemeAmoled: (Boolean) -> Unit,
+    onThemeMono: (Boolean) -> Unit,
+    onesuDlProgress: Int,
+    onesuDlStatus: String,
+    onDownloadOneSu: () -> Unit,
+    shizukuStatus: ShizukuStatus,
+    managers: List<SuManager>,
+    selectedManager: SuManager?,
+    profiles: List<DeviceProfile>,
+    selectedProfile: DeviceProfile?,
+    deviceRelease: String,
+    disableModules: Boolean,
+    autoSoftReboot: Boolean,
+    onGrant: () -> Unit,
+    onDeploy: () -> Unit,
+    onRun: () -> Unit,
+    onClean: () -> Unit,
+    onOpenProfiles: () -> Unit,
+    onPickManager: () -> Unit,
+    onOpenManager: () -> Unit,
+    onToggleModules: () -> Unit,
+    onToggleAutoSoftReboot: () -> Unit
+) {
+    var showTheme by remember { mutableStateOf(false) }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(top = 10.dp, bottom = 88.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.app_title),
+                    textStyle(32f, Palette.Text, FontWeight.Bold, letterSpacing = -0.4f)
+                )
+                Spacer(Modifier.height(4.dp))
+                Text("${Build.MANUFACTURER} ${Build.MODEL}", textStyle(14f, Palette.Muted))
+            }
+            Spacer(Modifier.width(12.dp))
+            Box {
+                StatusDot(
+                    if (busy) Palette.Warn else Palette.Success,
+                    if (busy) stringResource(R.string.status_running) else stringResource(R.string.status_ready)
+                )
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+
+        Group {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Palette.Accent.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    GlyphIcon(Glyph.Shield, Palette.Accent, Modifier.size(24.dp))
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(Build.MODEL, textStyle(19f, Palette.Text, FontWeight.SemiBold))
+                    Spacer(Modifier.height(3.dp))
+                    Text(Build.DISPLAY, textStyle(13f, Palette.Muted))
+                }
+            }
+            GroupDivider(startPadding = 20.dp)
+            InfoRow(stringResource(R.string.label_kernel), System.getProperty("os.version") ?: stringResource(R.string.unknown))
+            InfoRow(stringResource(R.string.label_android), Build.VERSION.RELEASE)
+            InfoRow(stringResource(R.string.label_app), "v$version", divider = false)
+        }
+
+        GroupHeader(stringResource(R.string.header_setup))
+        Group {
+            ActionRow(
+                glyph = Glyph.Bolt,
+                title = "Theme",
+                subtitle = if (showTheme) "Tap to hide theme settings" else "${themeConfig.style.label} · live preview",
+                trailing = if (showTheme) "Close" else "Open",
+                trailingColor = Palette.Accent,
+                iconTint = Palette.Accent,
+                onClick = { showTheme = !showTheme }
+            )
+            androidx.compose.animation.AnimatedVisibility(visible = showTheme) {
+                Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp)) {
+                    ThemeBar(themeConfig, onThemeStyle, onThemeDark, onThemeAmoled, onThemeMono)
+                }
+            }
+            ActionRow(
+                glyph = Glyph.Shield,
+                title = stringResource(R.string.shizuku_access),
+                subtitle = when (shizukuStatus) {
+                    ShizukuStatus.GRANTED -> stringResource(R.string.shizuku_granted)
+                    ShizukuStatus.NOT_GRANTED -> stringResource(R.string.shizuku_not_granted)
+                    ShizukuStatus.NOT_RUNNING -> stringResource(R.string.shizuku_not_running)
+                },
+                trailing = when (shizukuStatus) {
+                    ShizukuStatus.GRANTED -> stringResource(R.string.action_granted)
+                    ShizukuStatus.NOT_GRANTED -> stringResource(R.string.action_grant)
+                    ShizukuStatus.NOT_RUNNING -> stringResource(R.string.action_not_running)
+                },
+                trailingColor = if (shizukuStatus == ShizukuStatus.GRANTED) Palette.Success else Palette.Accent,
+                enabled = !busy && shizukuStatus == ShizukuStatus.NOT_GRANTED,
+                onClick = onGrant
+            )
+            ActionRow(
+                glyph = Glyph.Shield,
+                title = selectedProfile?.label ?: "Device profile",
+                subtitle = selectedProfile?.let { p ->
+                    val buildTag = p.release.substringAfter("abogki", p.id).substringBefore("-4k").ifBlank { p.id }
+                    val match = if (p.release == deviceRelease) "matched" else "manual"
+                    val badge = if (p.tested) "Tested" else "Not tested"
+                    val beta = if (p.beta.isNotBlank()) " · ${p.beta}" else ""
+                    val oneUi = if (p.oneUi.isNotBlank()) " · ${p.oneUi}" else ""
+                    "$buildTag$oneUi$beta · $badge · $match"
+                } ?: if (profiles.isEmpty()) "No bundled profiles" else "Select profile for this build",
+                trailing = if (selectedProfile != null) "Change" else "Select",
+                trailingColor = Palette.Accent,
+                iconTint = Palette.Accent,
+                enabled = !busy && profiles.isNotEmpty(),
+                onClick = onOpenProfiles
+            )
+            ActionRow(
+                glyph = Glyph.Download,
+                title = stringResource(R.string.deploy_payload),
+                subtitle = stringResource(R.string.deploy_subtitle),
+                trailing = stringResource(R.string.action_deploy),
+                enabled = !busy && shizukuStatus == ShizukuStatus.GRANTED,
+                divider = false,
+                onClick = onDeploy
+            )
+        }
+
+        GroupHeader("OneSU Manager")
+        Group {
+            val dlLabel = when {
+                onesuDlProgress in 0..99 -> "Downloading $onesuDlProgress%"
+                onesuDlProgress == 100 -> "Install"
+                else -> "Download"
+            }
+            ActionRow(
+                glyph = Glyph.Download,
+                title = "Download OneSU Manager",
+                subtitle = if (onesuDlStatus.isNotBlank()) onesuDlStatus else "OneSU_Samsung_v3.3.1_32794-05098c6b-release.apk",
+                trailing = dlLabel,
+                trailingColor = if (onesuDlProgress in 0..99) Palette.Warn else Palette.Accent,
+                iconTint = Palette.Accent,
+                enabled = onesuDlProgress !in 0..99,
+                divider = false,
+                onClick = onDownloadOneSu
+            )
+        }
+
+        GroupHeader(stringResource(R.string.header_root_manager))
+        Group {
+            ActionRow(
+                glyph = Glyph.Shield,
+                title = stringResource(R.string.su_manager),
+                subtitle = selectedManager?.let { "${it.label} · ${it.packageName}" }
+                    ?: if (managers.isEmpty()) {
+                        stringResource(R.string.no_manager_found)
+                    } else {
+                        stringResource(R.string.select_manager)
+                    },
+                trailing = if (selectedManager != null) stringResource(R.string.action_change) else stringResource(R.string.action_select),
+                trailingColor = if (selectedManager != null) Palette.Success else Palette.Accent,
+                iconTint = if (selectedManager != null) Palette.Success else Palette.Accent,
+                enabled = !busy,
+                divider = selectedManager != null,
+                onClick = onPickManager
+            )
+            if (selectedManager != null) {
+                ActionRow(
+                    glyph = Glyph.Bolt,
+                    title = stringResource(R.string.open_manager),
+                    subtitle = stringResource(R.string.open_manager_subtitle),
+                    trailing = stringResource(R.string.action_open),
+                    enabled = !busy,
+                    onClick = onOpenManager
+                )
+            }
+            ActionRow(
+                glyph = Glyph.Box,
+                title = stringResource(R.string.disable_modules),
+                subtitle = stringResource(R.string.disable_modules_subtitle),
+                trailing = if (disableModules) stringResource(R.string.action_on) else stringResource(R.string.action_off),
+                trailingColor = if (disableModules) Palette.Warn else Palette.Muted,
+                iconTint = if (disableModules) Palette.Warn else Palette.Muted,
+                enabled = !busy,
+                onClick = onToggleModules
+            )
+            ActionRow(
+                glyph = Glyph.Power,
+                title = stringResource(R.string.auto_soft_reboot),
+                subtitle = stringResource(R.string.auto_soft_reboot_subtitle),
+                trailing = if (autoSoftReboot) stringResource(R.string.action_on) else stringResource(R.string.action_off),
+                trailingColor = if (autoSoftReboot) Palette.Success else Palette.Muted,
+                iconTint = if (autoSoftReboot) Palette.Success else Palette.Muted,
+                enabled = !busy,
+                divider = false,
+                onClick = onToggleAutoSoftReboot
+            )
+        }
+
+        Spacer(Modifier.height(14.dp))
+        PrimaryButton(
+            stringResource(R.string.start_exploit),
+            enabled = !busy && shizukuStatus == ShizukuStatus.GRANTED && selectedManager != null,
+            onClick = onRun
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            when {
+                selectedManager == null ->
+                    stringResource(R.string.start_hint_no_manager)
+                shizukuStatus == ShizukuStatus.GRANTED -> stringResource(R.string.start_hint_ready)
+                shizukuStatus == ShizukuStatus.NOT_GRANTED -> stringResource(R.string.start_hint_grant)
+                else -> stringResource(R.string.start_hint_shizuku)
+            },
+            textStyle(12.5f, Palette.Muted2),
+            Modifier.padding(start = 4.dp)
+        )
+
+        GroupHeader(stringResource(R.string.header_maintenance))
+        Group {
+            ActionRow(
+                glyph = Glyph.Trash,
+                title = stringResource(R.string.clean_workspace),
+                subtitle = stringResource(R.string.clean_subtitle),
+                trailing = stringResource(R.string.action_clean),
+                trailingColor = Palette.Muted,
+                iconTint = Palette.Muted,
+                enabled = !busy,
+                divider = false,
+                onClick = onClean
+            )
+        }
+
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun ConsoleScreen(
+    logs: List<LogEntry>,
+    onCopy: () -> Unit,
+    onExport: () -> Unit
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp)
+            .padding(top = 10.dp, bottom = 88.dp)
+    ) {
+        PageTitle(stringResource(R.string.console_title), stringResource(R.string.console_subtitle))
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SecondaryButton(stringResource(R.string.copy_log), Modifier.weight(1f), onClick = onCopy)
+            SecondaryButton(stringResource(R.string.export), Modifier.weight(1f), onClick = onExport)
+        }
+        Spacer(Modifier.height(14.dp))
+        TerminalCard(logs, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun TerminalCard(logs: List<LogEntry>, modifier: Modifier = Modifier) {
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(logs.lastOrNull()?.id) {
+        if (logs.isNotEmpty()) {
+            listState.scrollToItem(logs.lastIndex)
+        }
+    }
+
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(26.dp))
+            .background(Palette.Surface)
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(stringResource(R.string.output), textStyle(15f, Palette.Text, FontWeight.SemiBold), Modifier.weight(1f))
+            Text("${logs.size}/600", textStyle(12f, Palette.Muted2, family = MonoFamily))
+        }
+        GroupDivider(startPadding = 0.dp)
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            if (logs.isEmpty()) {
+                EmptyConsole()
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    items(logs, key = { it.id }) { entry ->
+                        LogRow(entry)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LogRow(entry: LogEntry) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            entry.time,
+            textStyle(11f, Palette.Muted2, family = MonoFamily),
+            Modifier.width(62.dp)
+        )
+        Text(
+            entry.message,
+            textStyle(12.5f, colorFor(entry.level), family = MonoFamily, lineHeight = 18f),
+            Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun EmptyConsole() {
+    Column(
+        Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        GlyphIcon(Glyph.Terminal, Palette.Muted2, Modifier.size(30.dp))
+        Spacer(Modifier.height(10.dp))
+        Text(
+            stringResource(R.string.no_output),
+            textStyle(14f, Palette.TextDim, FontWeight.Medium),
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            stringResource(R.string.no_output_hint),
+            textStyle(12.5f, Palette.Muted2),
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+private fun colorFor(level: LogLevel): Color = when (level) {
+    LogLevel.SUCCESS -> Palette.Success
+    LogLevel.WARN -> Palette.Warn
+    LogLevel.DANGER -> Palette.Danger
+    LogLevel.MUTED -> Palette.Muted
+    LogLevel.INFO -> Palette.Log
+}
+
+@Composable
+private fun InfoScreen(version: String) {
+    val context = LocalContext.current
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(top = 10.dp, bottom = 88.dp)
+    ) {
+        PageTitle(stringResource(R.string.info_title), stringResource(R.string.info_subtitle))
+
+        GroupHeader(stringResource(R.string.header_target))
+        Group {
+            InfoRow(stringResource(R.string.label_device), "${Build.MANUFACTURER} ${Build.MODEL}")
+            InfoRow(stringResource(R.string.label_build), Build.DISPLAY)
+            InfoRow(stringResource(R.string.label_android), Build.VERSION.RELEASE)
+            InfoRow(stringResource(R.string.label_kernel), System.getProperty("os.version") ?: stringResource(R.string.unknown))
+            InfoRow(stringResource(R.string.label_workdir), ExploitController.WORK)
+            InfoRow(stringResource(R.string.label_app), "v$version", divider = false)
+        }
+
+        GroupHeader("Credits")
+        Group {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp)
+            ) {
+                Text("woshigenm", textStyle(14f, Palette.Text, FontWeight.SemiBold))
+                Spacer(Modifier.height(4.dp))
+                Text("CVE-2026-99491 original PoC", textStyle(13f, Palette.Muted, lineHeight = 18f))
+                Spacer(Modifier.height(14.dp))
+                Text("gsmchen", textStyle(14f, Palette.Text, FontWeight.SemiBold))
+                Spacer(Modifier.height(4.dp))
+                Text("CVE-2026-99491 Samsung S25 (SM-S936U) PoC", textStyle(13f, Palette.Muted, lineHeight = 18f))
+                Spacer(Modifier.height(14.dp))
+                Text("jonrazta89", textStyle(14f, Palette.Text, FontWeight.SemiBold))
+                Spacer(Modifier.height(4.dp))
+                Text("OneSU, S26U port, and app integration", textStyle(13f, Palette.Muted, lineHeight = 18f))
+                Spacer(Modifier.height(14.dp))
+                Text("Thank You", textStyle(14f, Palette.Text, FontWeight.SemiBold))
+                Spacer(Modifier.height(4.dp))
+                Text("@fahadalijaved @wr3cckl3ss & @Vikramaditya015", textStyle(13f, Palette.Muted, lineHeight = 18f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomNav(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier.background(Palette.Surface)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(0.5.dp)
+                .background(Palette.Line)
+        )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NavItem(
+                glyph = Glyph.Shield,
+                label = stringResource(R.string.tab_root),
+                selected = selected == 0,
+                modifier = Modifier.weight(1f),
+                onClick = { onSelect(0) }
+            )
+            NavItem(
+                glyph = Glyph.Terminal,
+                label = stringResource(R.string.tab_console),
+                selected = selected == 1,
+                modifier = Modifier.weight(1f),
+                onClick = { onSelect(1) }
+            )
+            NavItem(
+                glyph = Glyph.Info,
+                label = stringResource(R.string.tab_info),
+                selected = selected == 2,
+                modifier = Modifier.weight(1f),
+                onClick = { onSelect(2) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun NavItem(
+    glyph: Glyph,
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        DockTab(glyph, label, selected)
+    }
+}
+
+@Composable
+private fun DockTab(glyph: Glyph, label: String, selected: Boolean) {
+    GlyphIcon(
+        glyph = glyph,
+        tint = if (selected) Palette.Accent else Palette.Muted,
+        modifier = Modifier.size(22.dp)
+    )
+    Text(
+        label,
+        textStyle(
+            11f,
+            if (selected) Palette.Accent else Palette.Muted,
+            if (selected) FontWeight.SemiBold else FontWeight.Normal
+        )
+    )
+}
+
+@Composable
+private fun ThemeGlassDialog(
+    config: ThemeConfig,
+    onStyle: (AppThemeStyle) -> Unit,
+    onDark: (Boolean) -> Unit,
+    onAmoled: (Boolean) -> Unit,
+    onMono: (Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(30.dp))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Palette.SurfaceHigh.copy(alpha = 0.92f),
+                            Palette.Surface.copy(alpha = 0.88f),
+                            Palette.Bg.copy(alpha = 0.94f)
+                        )
+                    )
+                )
+                .padding(1.dp)
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(29.dp))
+                    .background(Palette.Surface.copy(alpha = 0.72f))
+                    .padding(20.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Theme", textStyle(24f, Palette.Text, FontWeight.Bold))
+                        Spacer(Modifier.height(4.dp))
+                        Text("Live preview · liquid glass", textStyle(12f, Palette.Muted))
+                    }
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Palette.Accent.copy(alpha = 0.16f))
+                            .clickable { onDismiss() }
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) { Text("Done", textStyle(12f, Palette.Accent, FontWeight.SemiBold)) }
+                }
+                Spacer(Modifier.height(18.dp))
+                Text("STYLE", textStyle(11f, Palette.Muted2, FontWeight.SemiBold, letterSpacing = 1.1f))
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    AppThemeStyle.entries.forEach { style ->
+                        val selected = config.style == style
+                        val color = when (style) {
+                            AppThemeStyle.ONEUI -> Color(0xFF387AFF)
+                            AppThemeStyle.DFROOT -> Color(0xFF4EA6FF)
+                            AppThemeStyle.OCEAN -> Color(0xFF00A9C7)
+                            AppThemeStyle.SUNSET -> Color(0xFFFF7A45)
+                            AppThemeStyle.FOREST -> Color(0xFF34B26B)
+                            AppThemeStyle.VIOLET -> Color(0xFF9A7BFF)
+                            AppThemeStyle.ROSE -> Color(0xFFFF5D8A)
+                            AppThemeStyle.MIDNIGHT -> Color(0xFF7AA2FF)
+                            AppThemeStyle.GOLD -> Color(0xFFE0B04A)
+                            AppThemeStyle.CRIMSON -> Color(0xFFD1001F)
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                modifier = Modifier
+                                    .size(if (selected) 30.dp else 24.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(color)
+                                    .clickable { onStyle(style) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (selected) Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(Color.White))
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(style.label.take(4), textStyle(8f, if (selected) Palette.Text else Palette.Muted2))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+                Text("MODE", textStyle(11f, Palette.Muted2, FontWeight.SemiBold, letterSpacing = 1.1f))
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ThemeToggle("Dark", config.dark, { onDark(it) }, Modifier.weight(1f))
+                    ThemeToggle("AMOLED", config.amoled, { onAmoled(it) }, Modifier.weight(1f), enabled = config.dark)
+                    ThemeToggle("Mono", config.monochrome, { onMono(it) }, Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(14.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Palette.Accent.copy(alpha = 0.10f))
+                        .padding(12.dp)
+                ) {
+                    Text("Tip: Crimson uses #D1001F. Tap colors for live preview.", textStyle(11f, Palette.Muted, lineHeight = 16f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeBar(
+    config: ThemeConfig,
+    onStyle: (AppThemeStyle) -> Unit,
+    onDark: (Boolean) -> Unit,
+    onAmoled: (Boolean) -> Unit,
+    onMono: (Boolean) -> Unit
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(Palette.Surface)
+            .padding(14.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Theme", textStyle(14f, Palette.Text, FontWeight.SemiBold))
+            Spacer(Modifier.weight(1f))
+            Text(config.style.label, textStyle(12f, Palette.Accent, FontWeight.Medium))
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            AppThemeStyle.entries.forEach { style ->
+                val selected = config.style == style
+                val color = when (style) {
+                    AppThemeStyle.ONEUI -> Color(0xFF387AFF)
+                    AppThemeStyle.DFROOT -> Color(0xFF4EA6FF)
+                    AppThemeStyle.OCEAN -> Color(0xFF00A9C7)
+                    AppThemeStyle.SUNSET -> Color(0xFFFF7A45)
+                    AppThemeStyle.FOREST -> Color(0xFF34B26B)
+                    AppThemeStyle.VIOLET -> Color(0xFF9A7BFF)
+                    AppThemeStyle.ROSE -> Color(0xFFFF5D8A)
+                    AppThemeStyle.MIDNIGHT -> Color(0xFF7AA2FF)
+                    AppThemeStyle.GOLD -> Color(0xFFE0B04A)
+                    AppThemeStyle.CRIMSON -> Color(0xFFD1001F)
+                }
+                Box(
+                    modifier = Modifier
+                        .size(if (selected) 28.dp else 24.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(color)
+                        .clickable { onStyle(style) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (selected) {
+                        Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(Color.White))
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ThemeToggle("Dark", config.dark, { onDark(it) }, Modifier.weight(1f))
+            ThemeToggle("AMOLED", config.amoled, { onAmoled(it) }, Modifier.weight(1f), enabled = config.dark)
+            ThemeToggle("Mono", config.monochrome, { onMono(it) }, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun ThemeToggle(
+    label: String,
+    checked: Boolean,
+    onChecked: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    val bg = if (checked) Palette.Accent.copy(alpha = 0.18f) else Palette.SurfaceHigh
+    val fg = when {
+        !enabled -> Palette.Muted2
+        checked -> Palette.Accent
+        else -> Palette.Muted
+    }
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(bg)
+            .clickable(enabled = enabled) { onChecked(!checked) }
+            .padding(vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, textStyle(12f, fg, if (checked) FontWeight.SemiBold else FontWeight.Medium))
+    }
+}
+
+@Composable
+private fun ProfilePickerDialog(
+    profiles: List<DeviceProfile>,
+    selected: DeviceProfile?,
+    deviceRelease: String,
+    onSelect: (DeviceProfile) -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(26.dp))
+                .background(Palette.SurfaceHigh)
+                .padding(20.dp)
+        ) {
+            Text("Device profile", textStyle(21f, Palette.Text, FontWeight.Bold))
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Select the payload/profile matching this device build. Auto-match uses uname -r.",
+                textStyle(13f, Palette.Muted, lineHeight = 18f)
+            )
+            Spacer(Modifier.height(8.dp))
+            Text("Device: ${deviceRelease.ifBlank { "unknown" }}", textStyle(12f, Palette.Accent))
+            Spacer(Modifier.height(16.dp))
+            if (profiles.isEmpty()) {
+                Text("No bundled profiles found.", textStyle(14f, Palette.TextDim))
+            } else {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    profiles.forEachIndexed { index, profile ->
+                        val isSel = profile.id == selected?.id
+                        val isMatch = profile.release == deviceRelease
+                        val buildTag = profile.release.substringAfter("abogki", profile.id).substringBefore("-4k").ifBlank { profile.id }
+                        val testBadge = if (profile.tested) "Tested" else "Not tested"
+                        val betaBadge = if (profile.beta.isNotBlank()) " · ${profile.beta}" else ""
+                        val oneUiBadge = if (profile.oneUi.isNotBlank()) " · ${profile.oneUi}" else ""
+                        ActionRow(
+                            glyph = if (isSel) Glyph.Check else Glyph.Shield,
+                            title = profile.label,
+                            subtitle = "$buildTag$oneUiBadge$betaBadge · $testBadge" + if (isMatch) " · matches this device" else "",
+                            trailing = when {
+                                isSel -> "Selected"
+                                isMatch -> "Match"
+                                else -> null
+                            },
+                            trailingColor = if (isSel) Palette.Accent else if (isMatch) Palette.Success else Palette.Muted,
+                            iconTint = if (isSel) Palette.Accent else Palette.Muted,
+                            divider = index != profiles.lastIndex,
+                            onClick = { onSelect(profile) }
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            SecondaryButton("Close", Modifier.fillMaxWidth(), onClick = onDismiss)
+        }
+    }
+}
+
+@Composable
+private fun ManagerPickerDialog(
+    managers: List<SuManager>,
+    selected: SuManager?,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(26.dp))
+                .background(Palette.SurfaceHigh)
+                .padding(20.dp)
+        ) {
+            Text(stringResource(R.string.dialog_root_manager), textStyle(21f, Palette.Text, FontWeight.Bold))
+            Spacer(Modifier.height(6.dp))
+            Text(
+                stringResource(R.string.picker_hint),
+                textStyle(13f, Palette.Muted)
+            )
+            Spacer(Modifier.height(16.dp))
+            if (managers.isEmpty()) {
+                Text(
+                    stringResource(R.string.picker_empty),
+                    textStyle(14f, Palette.TextDim, lineHeight = 20f)
+                )
+            } else {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    managers.forEachIndexed { index, manager ->
+                        val current = manager.packageName == selected?.packageName
+                        ActionRow(
+                            glyph = if (current) Glyph.Check else Glyph.Shield,
+                            title = manager.label,
+                            subtitle = manager.packageName,
+                            trailing = if (current) stringResource(R.string.selected) else null,
+                            trailingColor = Palette.Success,
+                            iconTint = if (current) Palette.Success else Palette.Accent,
+                            divider = index != managers.lastIndex,
+                            onClick = { onSelect(manager.packageName) }
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            SecondaryButton(stringResource(R.string.close), Modifier.fillMaxWidth(), onClick = onDismiss)
+        }
+    }
+}
+
+@Composable
+private fun ManagerWarningDialog(
+    manager: SuManager,
+    onContinue: () -> Unit,
+    onCancel: () -> Unit
+) {
+    var remaining by remember(manager.packageName) { mutableIntStateOf(5) }
+    LaunchedEffect(manager.packageName) {
+        for (s in 5 downTo 1) {
+            delay(1000)
+            remaining = s - 1
+        }
+    }
+    Dialog(
+        onDismissRequest = onCancel,
+        properties = DialogProperties(
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false
+        )
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(26.dp))
+                .background(Palette.SurfaceHigh)
+                .padding(20.dp)
+        ) {
+            Text(stringResource(R.string.warning_title), textStyle(21f, Palette.Danger, FontWeight.Bold))
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(R.string.warning_selected, manager.label, manager.packageName),
+                textStyle(14f, Palette.TextDim, lineHeight = 20f)
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                stringResource(R.string.warning_body),
+                textStyle(15f, Palette.Danger, FontWeight.SemiBold, lineHeight = 22f)
+            )
+            Spacer(Modifier.height(20.dp))
+            PrimaryButton(
+                label = if (remaining > 0) stringResource(R.string.warning_wait, remaining) else stringResource(R.string.continue_label),
+                enabled = remaining == 0,
+                onClick = onContinue
+            )
+            Spacer(Modifier.height(10.dp))
+            SecondaryButton(stringResource(R.string.cancel), Modifier.fillMaxWidth(), onClick = onCancel)
+        }
+    }
+}
+
+@Composable
+private fun ConfirmCleanDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(26.dp))
+                .background(Palette.SurfaceHigh)
+                .padding(20.dp)
+        ) {
+            Text(stringResource(R.string.clean_dialog_title), textStyle(21f, Palette.Text, FontWeight.Bold))
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(R.string.clean_dialog_body, ExploitController.WORK),
+                textStyle(14f, Palette.TextDim, lineHeight = 20f)
+            )
+            Spacer(Modifier.height(20.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SecondaryButton(stringResource(R.string.cancel), Modifier.weight(1f), onClick = onDismiss)
+                PrimaryButton(stringResource(R.string.action_clean), Modifier.weight(1f), onClick = onConfirm)
+            }
+        }
+    }
+}
+
+@Composable
+private fun OutcomeDialog(
+    outcome: RunOutcome,
+    autoSoftReboot: Boolean,
+    onDismiss: () -> Unit,
+    onOpenKernelSu: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(Palette.SurfaceHigh)
+                    .padding(20.dp)
+            ) {
+                val accent = when (outcome) {
+                    RunOutcome.ROOTED -> Palette.Success
+                    RunOutcome.PARKED -> Palette.Warn
+                    RunOutcome.FAILED -> Palette.Danger
+                }
+                Box(
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(accent.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    GlyphIcon(
+                        if (outcome == RunOutcome.ROOTED) Glyph.Check else Glyph.Warning,
+                        accent,
+                        Modifier.size(28.dp)
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    when (outcome) {
+                        RunOutcome.ROOTED -> stringResource(R.string.outcome_root_active)
+                        RunOutcome.PARKED -> stringResource(R.string.outcome_parked)
+                        RunOutcome.FAILED -> stringResource(R.string.outcome_failed)
+                    },
+                    textStyle(22f, Palette.Text, FontWeight.Bold)
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    when (outcome) {
+                        RunOutcome.ROOTED ->
+                            stringResource(
+                                if (autoSoftReboot) R.string.outcome_message_rooted_auto
+                                else R.string.outcome_message_rooted
+                            )
+                        RunOutcome.PARKED ->
+                            stringResource(R.string.outcome_message_parked)
+                        RunOutcome.FAILED ->
+                            stringResource(R.string.outcome_message_failed)
+                    },
+                    textStyle(14f, Palette.TextDim, lineHeight = 20f)
+                )
+                Spacer(Modifier.height(20.dp))
+                if (outcome == RunOutcome.ROOTED) {
+                    PrimaryButton(
+                        stringResource(R.string.open_kernelsu),
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = onOpenKernelSu
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    SecondaryButton(
+                        stringResource(R.string.ok),
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = onDismiss
+                    )
+                } else {
+                    PrimaryButton(
+                        stringResource(R.string.ok),
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = onDismiss
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun appVersion(context: Context): String = runCatching {
+    context.packageManager.getPackageInfo(context.packageName, 0).versionName
+}.getOrNull()?.takeIf { it.isNotEmpty() } ?: "1.7.7"
+
+private fun openUrl(context: Context, url: String) {
+    runCatching {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }.onFailure {
+        Toast.makeText(context, context.getString(R.string.no_link_app), Toast.LENGTH_SHORT).show()
+    }
+}
