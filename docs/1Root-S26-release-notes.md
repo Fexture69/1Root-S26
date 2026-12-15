@@ -22,5 +22,4 @@
 
 ## Notes
 - 99491 requires the matching build profile (offsets are per kernel build).
-- 98260 profiles are added as unverified unless device-tested.
 - If an exploit run fails, collect `/sdcard/cve99491.log` for debugging.
