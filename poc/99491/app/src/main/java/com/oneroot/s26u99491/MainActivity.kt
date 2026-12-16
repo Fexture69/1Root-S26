@@ -417,14 +417,14 @@ private fun RootScreen(
                 subtitle = selectedProfile?.let { p ->
                     val buildTag = p.release.substringAfter("abogki", p.id).substringBefore("-4k").ifBlank { p.id }
                     val match = if (p.release == deviceRelease) "matched" else "manual"
-                    val badge = if (p.tested) "Tested" else "Not tested"
+                    val badge = if (p.tested) "✓ Verified" else "✕ Not verified"
                     val beta = if (p.beta.isNotBlank()) " · ${p.beta}" else ""
                     val oneUi = if (p.oneUi.isNotBlank()) " · ${p.oneUi}" else ""
                     "$buildTag$oneUi$beta · $badge · $match"
                 } ?: if (profiles.isEmpty()) "No bundled profiles" else "Select profile for this build",
                 trailing = if (selectedProfile != null) "Change" else "Select",
-                trailingColor = Palette.Accent,
-                iconTint = Palette.Accent,
+                trailingColor = if (selectedProfile?.tested == true) Palette.Success else Palette.Danger,
+                iconTint = if (selectedProfile?.tested == true) Palette.Success else Palette.Danger,
                 enabled = !busy && profiles.isNotEmpty(),
                 onClick = onOpenProfiles
             )
@@ -1024,20 +1024,30 @@ private fun ProfilePickerDialog(
                         val isSel = profile.id == selected?.id
                         val isMatch = profile.release == deviceRelease
                         val buildTag = profile.release.substringAfter("abogki", profile.id).substringBefore("-4k").ifBlank { profile.id }
-                        val testBadge = if (profile.tested) "Tested" else "Not tested"
+                        val testBadge = if (profile.tested) "✓ Verified" else "✕ Not verified"
                         val betaBadge = if (profile.beta.isNotBlank()) " · ${profile.beta}" else ""
                         val oneUiBadge = if (profile.oneUi.isNotBlank()) " · ${profile.oneUi}" else ""
                         ActionRow(
-                            glyph = if (isSel) Glyph.Check else Glyph.Shield,
+                            glyph = if (isSel) Glyph.Check else if (profile.tested) Glyph.Check else Glyph.Warning,
                             title = profile.label,
                             subtitle = "$buildTag$oneUiBadge$betaBadge · $testBadge" + if (isMatch) " · matches this device" else "",
                             trailing = when {
                                 isSel -> "Selected"
                                 isMatch -> "Match"
-                                else -> null
+                                profile.tested -> "✓"
+                                else -> "✕"
                             },
-                            trailingColor = if (isSel) Palette.Accent else if (isMatch) Palette.Success else Palette.Muted,
-                            iconTint = if (isSel) Palette.Accent else Palette.Muted,
+                            trailingColor = when {
+                                isSel -> Palette.Accent
+                                isMatch -> Palette.Success
+                                profile.tested -> Palette.Success
+                                else -> Palette.Danger
+                            },
+                            iconTint = when {
+                                isSel -> Palette.Accent
+                                profile.tested -> Palette.Success
+                                else -> Palette.Danger
+                            },
                             divider = index != profiles.lastIndex,
                             onClick = { onSelect(profile) }
                         )
