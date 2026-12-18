@@ -18,14 +18,14 @@
 - Auto-detect + manual profile picker
 - Profile list grouped by family, with a separate **Tablets** folder
 - Badges for NEW / build / Android / One UI / TAB / verification status
-- Encrypted log export/copy (no plain-text export)
+- Copy/export log from Root screen for diagnostics
 - PARKED-state guidance in-app
 
 ## Requirements
 
 - A supported Samsung device/build (exact kernel/profile match matters)
 - **Shizuku** installed and running (for shell permission flow)
-- A compatible KernelSU-family manager/app for the KernelSU path when applicable
+- **OneSU** (required for 1Root / KernelSU management): https://github.com/jonrazta89/OneSU/releases
 
 ## Usage
 
