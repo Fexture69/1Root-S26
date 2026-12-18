@@ -40,6 +40,13 @@ class SuRequestPolicyTest(unittest.TestCase):
         self.assertIn("feature load", self.snapshot)
         self.assertIn("rm -f /data/adb/ksu/.feature_config.1root.bak", self.snapshot)
 
+    def test_hides_su_compat_at_end_of_run(self):
+        finish = self.source.split("int ksu_finish(void)", 1)[1]
+        self.assertLess(finish.index("finalize_feature_config()"),
+                        finish.index("feature set su_compat 0"))
+        self.assertLess(finish.index("feature set su_compat 0"),
+                        finish.index("ROOT DONE"))
+
 
 if __name__ == "__main__":
     unittest.main()

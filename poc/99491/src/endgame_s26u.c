@@ -1141,7 +1141,7 @@ int ksu_finish(void)
 {
     long dl = now_ms() + 20000L;
     char out[512];
-    int ok = 0, restore_rc;
+    int ok = 0, restore_rc, hide_rc;
 
     while (now_ms() < dl && !module_live())
         usleep(100000);
@@ -1220,6 +1220,12 @@ int ksu_finish(void)
     printf("[ksu] selinux enforcing restored\n");
     restore_rc = finalize_feature_config();
     printf("[ksu] unknown-app su requests disabled; feature config rc=%d\n", restore_rc);
+    /* SamTimer-style environment hiding: after every su-dependent step, turn
+     * su_compat off for this boot (runtime only, not saved) so /system/bin/su
+     * disappears from apps' view; next boot restores the saved/default state.
+     * Tradeoff: new su invocations stop working until reboot. */
+    hide_rc = stage_cmd("/data/adb/ksud feature set su_compat 0", out, sizeof(out), 10000);
+    printf("[ksu] su_compat disabled (hide /system/bin/su) rc=%d\n", hide_rc);
     printf("ROOT DONE\n");
     fflush(stdout);
     return 0;
